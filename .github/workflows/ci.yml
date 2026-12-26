@@ -26,6 +26,13 @@ jobs:
     - name: Build image
       run: docker build -t jtr-img .
 
+    - name: Test bin/run-program.sh in the image
+      run: |
+        docker create --name jtr-run-program --network none --workdir /opt/test-runner --entrypoint /opt/test-runner/bin/run-program-tests.sh jtr-img
+        docker cp test jtr-run-program:/opt/test-runner/
+        docker cp bin/run-program-tests.sh jtr-run-program:/opt/test-runner/bin/
+        docker start -a jtr-run-program
+
     - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687
     
     - name: Run test runners
