@@ -9,5 +9,6 @@ Dockerfile
 LICENSE
 README.md
 bin
+!bin/run-program.sh
 test
 !test/fixtures
