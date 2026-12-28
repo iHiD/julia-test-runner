@@ -25,9 +25,10 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' >&9
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.stdout_per_line\n' >&9
 fi
 
+bin_dir="$(cd "$(dirname "$0")" && pwd)"
 cd "$1" || exit 1
 
-exec julia --startup-file=no --sysimage /opt/test-runner/test-runner-sysimage.so main.jl
+exec julia --startup-file=no --sysimage /opt/test-runner/test-runner-sysimage.so --load "$bin_dir/stdout-per-line.jl" main.jl
