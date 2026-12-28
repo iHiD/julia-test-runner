@@ -4,11 +4,21 @@
 
 module TraceLines
 
+# The calls that the rewritten program makes as it runs.
+module Events
+
 const MAIN = "main.jl"
 const LINE_LIMIT = 10_000
 const VALUE_LIMIT = 100
 
-escape(field) = replace(string(field), "\\" => "\\\\", "\t" => "\\t", "\n" => "\\n", "\r" => "\\r")
+# Writes a field as the pipe needs it, with \t, \n, \r and \\ in place of a tab, a new line,
+# a carriage return and a backslash.
+function write_escaped(io, text::String)
+    for char in text
+        char == '\\' ? write(io, "\\\\") : char == '\t' ? write(io, "\\t") :
+        char == '\n' ? write(io, "\\n") : char == '\r' ? write(io, "\\r") : write(io, char)
+    end
+end
 
 # The interop layer opens its own handle on the same pipe, so each event is flushed at once
 # to keep it in order with the world calls.
@@ -22,7 +32,14 @@ const last_line = Ref(0)
 function send(name, fields...)
     io = pipe[]
     io === nothing && return
-    println(io, join(["@" * name; [escape(field) for field in fields]], '\t'))
+    buffer = IOBuffer()
+    write(buffer, '@', name)
+    for field in fields
+        write(buffer, '\t')
+        write_escaped(buffer, string(field))
+    end
+    write(buffer, '\n')
+    write(io, take!(buffer))
     flush(io)
 end
 
@@ -60,7 +77,13 @@ function var(number, name, @nospecialize(value))
     nothing
 end
 
-# The rewriter
+end
+
+using .Events: MAIN, pipe, line, var
+
+# The rewriter runs once, on a small tree, so Julia interprets it. Compiling it took longer
+# than running it.
+Base.Experimental.@compiler_options compile=min optimize=0 infer=false
 
 is_main(node::LineNumberNode) = node.file !== nothing && basename(string(node.file)) == MAIN
 # Macros make hygienic names that start with "#", and Julia's own start with "__".
