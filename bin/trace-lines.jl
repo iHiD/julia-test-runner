@@ -64,7 +64,8 @@ end
 
 is_main(node::LineNumberNode) = node.file !== nothing && basename(string(node.file)) == MAIN
 # Macros make hygienic names that start with "#", and Julia's own start with "__".
-hidden(name) = startswith(string(name), '#') || startswith(string(name), "__")
+# A name made only of underscores, as in for _ in 1:3, can't be read.
+hidden(name) = startswith(string(name), '#') || startswith(string(name), "__") || all(==('_'), string(name))
 
 flatten(lists) = reduce(vcat, lists; init = Symbol[])
 
