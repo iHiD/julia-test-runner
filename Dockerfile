@@ -55,7 +55,7 @@ COPY Manifest.toml ./
 COPY Project.toml ./
 
 COPY run.sh /opt/test-runner/bin/
-COPY bin/run-program.sh /opt/test-runner/bin/
+COPY bin/run-program.sh bin/run-program.jl /opt/test-runner/bin/
 COPY run.jl /opt/test-runner/
 
 ENTRYPOINT ["sh", "/opt/test-runner/bin/run.sh"]

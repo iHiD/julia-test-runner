@@ -10,5 +10,6 @@ LICENSE
 README.md
 bin
 !bin/run-program.sh
+!bin/run-program.jl
 test
 !test/fixtures
