@@ -14,23 +14,29 @@ set -uo pipefail
 
 program_dir="$(realpath test/program/maze)"
 # bin/run-program.sh sends this line before the program starts.
-launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n'
+launched=$'@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\n'
 exit_code=0
 
 # Runs the program, answers each call with the next argument (or "ok" once
 # they run out), and compares the calls, the output and the exit code.
+# If main is set, it replaces the program's main.jl.
+# If the expected output is "-", the output isn't compared.
 function check {
   local name="${1}" expected_calls="${2}" expected_output="${3}" expected_exit_code="${4}"
   shift 4
   local work_dir line calls="" output actual_exit_code
   work_dir="$(mktemp -d)"
   mkfifo "${work_dir}/calls" "${work_dir}/replies"
+  cp -R "${program_dir}" "${work_dir}/program"
+  if [[ -n "${main:-}" ]]; then
+    printf '%s' "${main}" > "${work_dir}/program/main.jl"
+  fi
 
   INTEROP_CALLS="${work_dir}/calls" INTEROP_REPLIES="${work_dir}/replies" \
-    bin/run-program.sh "${program_dir}" > "${work_dir}/output" 2>&1 &
+    bin/run-program.sh "${work_dir}/program" > "${work_dir}/output" 2>&1 &
   local pid=$!
 
-  exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
+  exec 4<> "${work_dir}/replies" 3< "${work_dir}/calls"
   while IFS= read -r line <&3; do
     calls+="${line}"$'\n'
     [[ "${line}" == @* ]] && continue
@@ -42,6 +48,8 @@ function check {
   wait "${pid}"
   actual_exit_code=$?
   output="$(cat "${work_dir}/output")"
+
+  [[ "${expected_output}" == "-" ]] && output="-"
 
   if [[ "${calls}" == "${expected_calls}" && "${output}" == "${expected_output}" && "${actual_exit_code}" == "${expected_exit_code}" ]]; then
     echo "${name}: passed"
@@ -55,19 +63,36 @@ function check {
 }
 
 check "calls carry their lines and replies reach the program" \
-  "${launched}"$'program_started\t1\nmove\t3\ncan_move\t4\nturn_left\t5\n' "finished" 3 \
+  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\nmove\t3\n@line_started\t4\ncan_move\t4\n@line_started\t5\nturn_left\t5\n@line_started\t9\n@line_started\t10\n' "finished" 3 \
   'ok' 'ok' 'ok\ttrue' 'ok'
 
 check "a false reply takes the other branch" \
-  "${launched}"$'program_started\t1\nmove\t3\ncan_move\t4\nturn_right\t7\n' "finished" 3 \
+  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\nmove\t3\n@line_started\t4\ncan_move\t4\n@line_started\t7\nturn_right\t7\n@line_started\t9\n@line_started\t10\n' "finished" 3 \
   'ok' 'ok' 'ok\tfalse' 'ok'
 
 check "an error reply stops the program with exit code 1" \
-  "${launched}"$'program_started\t1\nmove\t3\n' "" 1 \
+  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\nmove\t3\n' "" 1 \
   'ok' 'error\tYou walked into a wall'
 
 check "a done reply stops the program with exit code 0" \
-  "${launched}"$'program_started\t1\nmove\t3\n' "" 0 \
+  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\nmove\t3\n' "" 0 \
   'ok' 'done'
+
+main=$'include("maze.jl")\n\nfunction walk(steps; turn = false)\n    total = 0\n    for i in 1:steps\n        move()\n        total += i\n    end\n    total\nend\n\nmoved = walk(2)\nfor i in 1:2 turn_left() end\npush!([], moved)\nprintln(moved)\n' check "lines and the variables they set are sent in the order they run" \
+  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\n@line_started\t12\n@variable_changed\t3\tsteps\t2\n@variable_changed\t3\tturn\tfalse\n@line_started\t4\n@variable_changed\t4\ttotal\t0\n@line_started\t5\n@variable_changed\t5\ti\t1\n@line_started\t6\nmove\t6\n@line_started\t7\n@variable_changed\t7\ttotal\t1\n@line_started\t5\n@variable_changed\t5\ti\t2\n@line_started\t6\nmove\t6\n@line_started\t7\n@variable_changed\t7\ttotal\t3\n@line_started\t9\n@variable_changed\t12\tmoved\t3\n@line_started\t13\n@variable_changed\t13\ti\t1\nturn_left\t13\n@variable_changed\t13\ti\t2\nturn_left\t13\n@line_started\t14\n@line_started\t15\n' \
+  "3" 0
+
+# 10,000 lines are sent, then @lines_stopped in place of the next, and the program carries on.
+limit_calls="${launched}"$'@line_started\t1\nprogram_started\t1\n'
+for i in $(seq 1 4999); do
+  limit_calls+=$'@line_started\t3\n@variable_changed\t3\ti\t'"${i}"$'\n@line_started\t4\n@variable_changed\t4\tx\t'"${i}"$'\n'
+done
+limit_calls+=$'@line_started\t3\n@variable_changed\t3\ti\t5000\n@lines_stopped\t4\nmove\t6\n'
+main=$'include("maze.jl")\n\nfor i in 1:6000\n    x = i\nend\nmove()\n' check "lines stop being sent after 10,000" \
+  "${limit_calls}" "" 0
+
+main=$'include("maze.jl")\n\nfunction f(x)\n    x == 0 && error("zero")\nend\nf(0)\n' check "an error stops the program with exit code 1" \
+  "${launched}"$'@line_started\t1\nprogram_started\t1\n@line_started\t3\n@line_started\t6\n@variable_changed\t3\tx\t0\n@line_started\t4\n' \
+  "-" 1
 
 exit ${exit_code}

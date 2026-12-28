@@ -10,5 +10,6 @@ LICENSE
 README.md
 bin
 !bin/run-program.sh
+!bin/trace-lines.jl
 test
 !test/fixtures
