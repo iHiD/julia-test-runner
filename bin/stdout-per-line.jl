@@ -6,7 +6,14 @@ module StdoutPerLine
 
 const MAIN = "main.jl"
 
-escape(field) = replace(string(field), "\\" => "\\\\", "\t" => "\\t", "\n" => "\\n", "\r" => "\\r")
+# Writes a field as the pipe needs it, with \t, \n, \r and \\ in place of a tab, a new line,
+# a carriage return and a backslash.
+function write_escaped(io, text::String)
+    for char in text
+        char == '\\' ? write(io, "\\\\") : char == '\t' ? write(io, "\\t") :
+        char == '\n' ? write(io, "\\n") : char == '\r' ? write(io, "\\r") : write(io, char)
+    end
+end
 
 # The innermost place in main.jl that is running. Julia keeps every frame, so a print in
 # println(greet("bob")) is found on its own line after greet has returned.
@@ -28,7 +35,11 @@ end
 function send(io::LineIO)
     io.held.size == 0 && return
     text = String(take!(io.held))
-    println(io.pipe, join(("@stdout_written", caller_line(), escape(text)), '\t'))
+    event = IOBuffer()
+    write(event, "@stdout_written\t", string(caller_line()), '\t')
+    write_escaped(event, text)
+    write(event, '\n')
+    write(io.pipe, take!(event))
     flush(io.pipe)
 end
 
