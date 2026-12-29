@@ -28,7 +28,7 @@ if [ -n "${INTEROP_CALLS:-}" ]; then
     printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\n' >&9
 fi
 
-bin_dir="$(cd "$(dirname "$0")" && pwd)"
 cd "$1" || exit 1
 
-exec julia --startup-file=no --sysimage /opt/test-runner/test-runner-sysimage.so "$bin_dir/trace-lines.jl"
+# The sysimage holds bin/trace-lines.jl, built in by bin/sysimage.jl.
+exec julia --startup-file=no --sysimage /opt/test-runner/test-runner-sysimage.so -e 'TraceLines.run()'

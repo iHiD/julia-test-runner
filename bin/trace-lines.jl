@@ -1,6 +1,7 @@
 # Runs a student's main.jl one top-level statement at a time, as include does, with calls
 # added that send each line it runs and each variable it sets to the caller on the calls pipe.
 # The caller's calls pipe is in INTEROP_CALLS. Without it, the file is included as written.
+# The module is compiled into the sysimage (see bin/sysimage.jl), and bin/run-program.sh calls run.
 
 module TraceLines
 
@@ -80,10 +81,6 @@ end
 end
 
 using .Events: MAIN, pipe, line, var
-
-# The rewriter runs once, on a small tree, so Julia interprets it. Compiling it took longer
-# than running it.
-Base.Experimental.@compiler_options compile=min optimize=0 infer=false
 
 is_main(node::LineNumberNode) = node.file !== nothing && basename(string(node.file)) == MAIN
 # Macros make hygienic names that start with "#", and Julia's own start with "__".
@@ -224,9 +221,9 @@ end
 
 # Runs the file as include would: each top-level statement is expanded and run before the
 # next is read, because a statement can use a macro or a function that an earlier one made.
-function run(path = abspath(MAIN))
+function run(path = abspath(MAIN), into::Module = Main)
     calls = get(ENV, "INTEROP_CALLS", "")
-    isempty(calls) && return Base.include(Main, path)
+    isempty(calls) && return Base.include(into, path)
     pipe[] = open(calls, "w")
 
     parsed = Meta.parseall(read(path, String); filename = path)
@@ -238,9 +235,9 @@ function run(path = abspath(MAIN))
                 continue
             end
             try
-                expanded = macroexpand(Main, statement)
+                expanded = macroexpand(into, statement)
                 traced = rewrite(Expr(:block, LineNumberNode(number, Symbol(path)), expanded), number)
-                Core.eval(Main, Expr(:toplevel, traced.args...))
+                Core.eval(into, Expr(:toplevel, traced.args...))
             catch error
                 # include reports an error in the file it ran as a LoadError, with the
                 # error's own stack.
@@ -251,9 +248,4 @@ function run(path = abspath(MAIN))
     nothing
 end
 
-end
-
-if abspath(PROGRAM_FILE) == @__FILE__
-    empty!(ARGS)
-    TraceLines.run()
 end

@@ -12,6 +12,7 @@ The program's output, error output and exit code are Julia's own.
 ### Lines and variables (`programs.executed_lines`)
 
 Julia has no hook that runs on every line, so `bin/run-program.sh` starts `bin/trace-lines.jl`, which runs `main.jl` in its place.
+The image builds the script into the runner's sysimage with `bin/sysimage.jl`, so a run doesn't load or compile it again.
 The script parses `main.jl` and runs it one top-level statement at a time, as `include` does.
 Before it runs a statement, it expands the statement's macros and adds calls that send events on the calls pipe.
 The added calls keep the lines of `main.jl`, so errors and the library's calls report the same lines as they would without them.
