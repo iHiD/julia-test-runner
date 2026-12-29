@@ -100,7 +100,7 @@ end
 function main(into::Module = Main)
     try
         check_syntax(abspath(MAIN))
-        Base.include(into, abspath(MAIN))
+        Main.TraceLines.run(abspath(MAIN), into)
     catch error
         report(error, catch_backtrace())
         rethrow()
@@ -108,3 +108,5 @@ function main(into::Module = Main)
 end
 
 end
+
+include(joinpath(@__DIR__, "trace-lines.jl"))

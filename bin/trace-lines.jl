@@ -1,7 +1,7 @@
 # Runs a student's main.jl one top-level statement at a time, as include does, with calls
 # added that send each line it runs and each variable it sets to the caller on the calls pipe.
 # The caller's calls pipe is in INTEROP_CALLS. Without it, the file is included as written.
-# The module is compiled into the sysimage (see bin/sysimage.jl), and bin/run-program.sh calls run.
+# The module is compiled into the sysimage (see bin/sysimage.jl).
 
 module TraceLines
 
