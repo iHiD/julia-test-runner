@@ -1,6 +1,7 @@
-# Runs a student's main.jl, and sends its error to the caller as data if it fails.
+# RunProgram.main() runs a student's main.jl, and sends its error to the caller as data if it fails.
 # The caller's calls pipe is in INTEROP_CALLS. Julia still prints the error to the
 # error output and the program exits with code 1, as it does without this file.
+# The module is compiled into the sysimage (see bin/sysimage.jl), and bin/run-program.sh calls main.
 
 module RunProgram
 
@@ -96,13 +97,14 @@ function report(error, backtrace)
     end
 end
 
+function main(into::Module = Main)
+    try
+        check_syntax(abspath(MAIN))
+        Base.include(into, abspath(MAIN))
+    catch error
+        report(error, catch_backtrace())
+        rethrow()
+    end
 end
 
-empty!(ARGS)
-try
-    RunProgram.check_syntax(abspath(RunProgram.MAIN))
-    Base.include(Main, abspath(RunProgram.MAIN))
-catch error
-    RunProgram.report(error, catch_backtrace())
-    rethrow()
 end

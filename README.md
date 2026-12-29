@@ -12,6 +12,7 @@ The program's output, error output and exit code are Julia's own.
 ### Errors (`programs.structured_errors`)
 
 `bin/run-program.sh` starts `bin/run-program.jl`, which parses all of `main.jl` and then includes it.
+The image builds the script into the runner's sysimage with `bin/sysimage.jl`, so a run doesn't load or compile it again.
 Julia would otherwise run each statement as soon as it has parsed it, so the lines before a syntax error would run.
 When the program has a syntax error or stops with an error that nothing catches, the script sends an `error_raised` event on the calls pipe.
 Julia still prints the error to the error output and stops the program with exit code 1.
