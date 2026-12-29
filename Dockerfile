@@ -24,7 +24,7 @@ COPY test/fixtures/ ./test/fixtures/
 # Compile sysimage
 RUN julia --project=build-env -e 'using Pkg; Pkg.add("PackageCompiler"); Pkg.add(PackageSpec(path="."))'
 # The code that runs a program goes into the sysimage too
-COPY bin/sysimage.jl bin/run-program.jl ./bin/
+COPY bin/sysimage.jl bin/run-program.jl bin/trace-lines.jl bin/stdout-per-line.jl ./bin/
 RUN julia --project=build-env -e 'using PackageCompiler; create_sysimage(:ExercismTestReports; sysimage_path = "test-runner-sysimage.so", precompile_execution_file="precompile_execution_file.jl", script="bin/sysimage.jl", cpu_target="x86-64")'
 
 FROM julia:1.13.4 AS pruned-julia

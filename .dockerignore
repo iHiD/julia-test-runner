@@ -11,6 +11,8 @@ README.md
 bin
 !bin/run-program.sh
 !bin/run-program.jl
+!bin/trace-lines.jl
+!bin/stdout-per-line.jl
 !bin/sysimage.jl
 test
 !test/fixtures

@@ -25,10 +25,10 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.structured_errors\n' >&9
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.structured_errors\tprograms.executed_lines\tprograms.stdout_per_line\n' >&9
 fi
 
 cd "$1" || exit 1
 
-# The sysimage holds bin/run-program.jl, built in by bin/sysimage.jl.
-exec julia --startup-file=no --sysimage /opt/test-runner/test-runner-sysimage.so -e 'RunProgram.main()'
+# The sysimage holds bin/stdout-per-line.jl and bin/run-program.jl, built in by bin/sysimage.jl.
+exec julia --startup-file=no --sysimage /opt/test-runner/test-runner-sysimage.so -e 'StdoutPerLine.install(); RunProgram.main()'

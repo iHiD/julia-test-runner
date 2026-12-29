@@ -2,6 +2,7 @@
 # bin/run-program.sh runs around a program is compiled into the sysimage. Without it, every
 # run would load and compile that code again.
 
+include(joinpath(@__DIR__, "stdout-per-line.jl"))
 include(joinpath(@__DIR__, "run-program.jl"))
 
 # Runs a program as bin/run-program.sh does, with its events thrown away, then
@@ -10,6 +11,9 @@ include(joinpath(@__DIR__, "run-program.jl"))
 # they define clashes with a program's own names.
 let warm_up = function (main, expected)
     saved_displays = copy(Base.Multimedia.displays)
+    saved_stdout = stdout
+    saved_hooks = copy(Base.atexit_hooks)
+    hooks_finished = Base._atexit_hooks_finished
     into = Module(:WarmUp)
     Core.eval(into, :(include(path) = Base.include($into, path)))
     dir = mktempdir()
@@ -20,6 +24,9 @@ let warm_up = function (main, expected)
             cd(dir) do
                 # A running Julia has a display, and the process that writes the sysimage has none.
                 isempty(Base.Multimedia.displays) && pushdisplay(TextDisplay(stdout))
+                # It also takes no more atexit hooks, and install adds one.
+                setglobal!(Base, :_atexit_hooks_finished, false)
+                StdoutPerLine.install()
                 try
                     RunProgram.main(into)
                 catch error
@@ -30,6 +37,15 @@ let warm_up = function (main, expected)
         end
     finally
         copy!(Base.Multimedia.displays, saved_displays)
+        setglobal!(Base, :stdout, saved_stdout)
+        copy!(Base.atexit_hooks, saved_hooks)
+        setglobal!(Base, :_atexit_hooks_finished, hooks_finished)
+        events = TraceLines.Events
+        events.pipe[] === nothing || close(events.pipe[])
+        events.pipe[] = nothing
+        events.lines_sent[] = 0
+        events.stopped[] = false
+        events.last_line[] = 0
     end
 end
 
