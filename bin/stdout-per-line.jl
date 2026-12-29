@@ -1,6 +1,8 @@
-# Loaded before main.jl runs. It replaces Julia's stdout with one that sends each print to the
+# StdoutPerLine.install() replaces Julia's stdout with one that sends each print to the
 # caller as an @stdout_written event on the calls pipe, with the line of main.jl that printed it.
 # The caller's calls pipe is in INTEROP_CALLS. Without it, stdout is left as it is.
+# The module is compiled into the sysimage (see bin/sysimage.jl), and bin/run-program.sh
+# calls install before main.jl runs.
 
 module StdoutPerLine
 
@@ -87,5 +89,3 @@ function install()
 end
 
 end
-
-StdoutPerLine.install()

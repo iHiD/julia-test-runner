@@ -12,6 +12,7 @@ The program's output, error output and exit code are Julia's own.
 ### Output per line (`programs.stdout_per_line`)
 
 `bin/run-program.sh` loads `bin/stdout-per-line.jl` before it runs `main.jl`.
+The image builds the script into the runner's sysimage with `bin/sysimage.jl`, so a run doesn't load or compile it again.
 The script replaces Julia's `stdout` with a stream that sends each print on the calls pipe as `@stdout_written`, with the line of `main.jl` that printed it and the text.
 The text goes to the pipe in place of the program's output.
 
