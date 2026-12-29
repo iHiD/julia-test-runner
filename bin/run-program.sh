@@ -25,9 +25,10 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' >&9
+    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\tprograms.executed_lines\n' >&9
 fi
 
 cd "$1" || exit 1
 
-exec julia --startup-file=no --sysimage /opt/test-runner/test-runner-sysimage.so main.jl
+# The sysimage holds bin/trace-lines.jl, built in by bin/sysimage.jl.
+exec julia --startup-file=no --sysimage /opt/test-runner/test-runner-sysimage.so -e 'TraceLines.run()'
